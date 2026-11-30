@@ -1,0 +1,114 @@
+{
+  "info": {
+    "_postman_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "name": "Citas Cliente API - Módulo de Reservas",
+    "description": "Colección de endpoints para registrar y consultar citas médicas/terapéuticas (rama-3-reservas).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Registrar nueva cita",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"cliente_id\": 1,\n  \"terapista_id\": 1,\n  \"servicio_id\": 1,\n  \"hora_programada\": \"2026-12-07T09:00:00\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/citas",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "citas"
+          ]
+        },
+        "description": "Crea una nueva cita en estado RESERVADA validando cliente, terapista activo, servicio activo, relación terapista-servicio, horario laboral y ausencia de cruces."
+      },
+      "response": []
+    },
+    {
+      "name": "2. Obtener detalle de cita por ID",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/citas/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "citas",
+            "1"
+          ]
+        },
+        "description": "Obtiene el detalle completo de una cita específica por su ID."
+      },
+      "response": []
+    },
+    {
+      "name": "3. Listar historial de citas del cliente",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/clientes/1/citas",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "clientes",
+            "1",
+            "citas"
+          ]
+        },
+        "description": "Lista todo el historial de citas (pasadas, atendidas, canceladas y reservadas) de un cliente."
+      },
+      "response": []
+    },
+    {
+      "name": "4. Listar próximas citas del cliente",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/clientes/1/citas/proximas",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "clientes",
+            "1",
+            "citas",
+            "proximas"
+          ]
+        },
+        "description": "Lista únicamente las citas futuras activas (no canceladas) de un cliente."
+      },
+      "response": []
+    }
+  ]
+}
