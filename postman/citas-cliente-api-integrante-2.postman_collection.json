@@ -1,0 +1,312 @@
+{
+  "info": {
+    "_postman_id": "b2c3d4e5-2222-4444-8888-222222222222",
+    "name": "citas-cliente-api",
+    "description": "Colección de pruebas del Integrante 2 (rama-2-catalogo) para citas-cliente-api.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "rama-2-catalogo",
+      "item": [
+        {
+          "name": "01 - Catálogo de servicios activos (7, sin Acupuntura) (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Devuelve 7 servicios activos ordenados por título y sin Acupuntura', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.be.an('array').that.has.lengthOf(7);",
+                  "    pm.expect(json[0].titulo).to.eql('Drenaje linfático');",
+                  "    pm.expect(json[2].titulo).to.eql('Fisioterapia');",
+                  "    const titulos = json.map(s => s.titulo);",
+                  "    pm.expect(titulos).to.not.include('Acupuntura');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/catalogo/servicios",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "catalogo",
+                "servicios"
+              ]
+            }
+          }
+        },
+        {
+          "name": "02 - Terapistas del servicio 1 (María y Pedro, sin Diego) (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Devuelve María y Pedro (Diego está inactivo)', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.be.an('array').that.has.lengthOf(2);",
+                  "    pm.expect(json[0].id).to.eql(1);",
+                  "    pm.expect(json[0].nombre).to.eql('María Gutiérrez León');",
+                  "    pm.expect(json[1].id).to.eql(4);",
+                  "    pm.expect(json[1].nombre).to.eql('Pedro Sánchez Cruz');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/catalogo/servicios/1/terapistas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "catalogo",
+                "servicios",
+                "1",
+                "terapistas"
+              ]
+            }
+          }
+        },
+        {
+          "name": "03 - Terapistas de servicio inexistente 999 (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 404', function () { pm.response.to.have.status(404); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/catalogo/servicios/999/terapistas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "catalogo",
+                "servicios",
+                "999",
+                "terapistas"
+              ]
+            }
+          }
+        },
+        {
+          "name": "04 - Disponibilidad terapista 1 día de semana futuro (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Devuelve bloques de 50 min para terapista 1 y servicio 1', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.terapistaId).to.eql(1);",
+                  "    pm.expect(json.servicioId).to.eql(1);",
+                  "    pm.expect(json.duracion).to.eql(50);",
+                  "    pm.expect(json.horasLibres).to.include('08:00:00');",
+                  "    pm.expect(json.horasLibres).to.include('08:50:00');",
+                  "    pm.expect(json.horasLibres).to.include('13:00:00');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/disponibilidad?terapistaId=1&servicioId=1&fecha=2026-12-16",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "disponibilidad"
+              ],
+              "query": [
+                {
+                  "key": "terapistaId",
+                  "value": "1"
+                },
+                {
+                  "key": "servicioId",
+                  "value": "1"
+                },
+                {
+                  "key": "fecha",
+                  "value": "2026-12-16"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "05 - Disponibilidad terapista 1 un domingo (lista vacía) (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Domingo devuelve horasLibres vacío', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.terapistaId).to.eql(1);",
+                  "    pm.expect(json.servicioId).to.eql(1);",
+                  "    pm.expect(json.horasLibres).to.be.an('array').that.is.empty;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/disponibilidad?terapistaId=1&servicioId=1&fecha=2026-12-20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "disponibilidad"
+              ],
+              "query": [
+                {
+                  "key": "terapistaId",
+                  "value": "1"
+                },
+                {
+                  "key": "servicioId",
+                  "value": "1"
+                },
+                {
+                  "key": "fecha",
+                  "value": "2026-12-20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "06 - Disponibilidad terapista que no atiende el servicio (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/disponibilidad?terapistaId=2&servicioId=1&fecha=2026-12-16",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "disponibilidad"
+              ],
+              "query": [
+                {
+                  "key": "terapistaId",
+                  "value": "2"
+                },
+                {
+                  "key": "servicioId",
+                  "value": "1"
+                },
+                {
+                  "key": "fecha",
+                  "value": "2026-12-16"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "07 - Disponibilidad terapista inexistente (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 404', function () { pm.response.to.have.status(404); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/disponibilidad?terapistaId=999&servicioId=1&fecha=2026-12-16",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "disponibilidad"
+              ],
+              "query": [
+                {
+                  "key": "terapistaId",
+                  "value": "999"
+                },
+                {
+                  "key": "servicioId",
+                  "value": "1"
+                },
+                {
+                  "key": "fecha",
+                  "value": "2026-12-16"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
