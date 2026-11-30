@@ -10,4 +10,3 @@ public interface TerapistaServicioRepository extends JpaRepository<TerapistaServ
 
     boolean existsByTerapistaIdAndServicioId(Long terapistaId, Long servicioId);
 }
-

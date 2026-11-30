@@ -1,0 +1,371 @@
+{
+  "info": {
+    "_postman_id": "d4e5f6a7-4444-4444-8888-444444444444",
+    "name": "citas-cliente-api",
+    "description": "Colección de pruebas del Integrante 4 (rama-4-cambios) para citas-cliente-api.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "horaReprogramada",
+      "value": "2026-12-16T09:30:00",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "rama-4-cambios",
+      "item": [
+        {
+          "name": "01 - Cancelar cita 27 con clienteId 2 (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 403', function () { pm.response.to.have.status(403); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clienteId\": 2\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/citas/27/cancelar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas",
+                "27",
+                "cancelar"
+              ]
+            }
+          }
+        },
+        {
+          "name": "02 - Reprogramar cita 27 a otra hora libre (200)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "const d = new Date();",
+                  "d.setDate(d.getDate() + 14);",
+                  "if (d.getDay() === 0) { d.setDate(d.getDate() + 1); }",
+                  "const yyyy = d.getFullYear();",
+                  "const mm = String(d.getMonth() + 1).padStart(2, '0');",
+                  "const dd = String(d.getDate()).padStart(2, '0');",
+                  "pm.collectionVariables.set('horaReprogramada', `${yyyy}-${mm}-${dd}T09:30:00`);"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Cita 27 reprogramada y en estado RESERVADA', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.id).to.eql(27);",
+                  "    pm.expect(json.estado).to.eql('RESERVADA');",
+                  "    pm.expect(json.horaProgramada).to.eql(pm.collectionVariables.get('horaReprogramada'));",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clienteId\": 1,\n  \"horaProgramada\": \"{{horaReprogramada}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/citas/27/reprogramar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas",
+                "27",
+                "reprogramar"
+              ]
+            }
+          }
+        },
+        {
+          "name": "03 - Cancelar cita 27 (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Cita 27 queda CANCELADA', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.id).to.eql(27);",
+                  "    pm.expect(json.estado).to.eql('CANCELADA');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clienteId\": 1\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/citas/27/cancelar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas",
+                "27",
+                "cancelar"
+              ]
+            }
+          }
+        },
+        {
+          "name": "04 - Cancelar cita 27 otra vez (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 409', function () { pm.response.to.have.status(409); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clienteId\": 1\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/citas/27/cancelar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas",
+                "27",
+                "cancelar"
+              ]
+            }
+          }
+        },
+        {
+          "name": "05 - Valorar cita 18 con 5 (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Cita 18 valorada con 5', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.id).to.eql(18);",
+                  "    pm.expect(json.estado).to.eql('ATENDIDA');",
+                  "    pm.expect(json.valoracion).to.eql(5);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clienteId\": 1,\n  \"valoracion\": 5\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/citas/18/valorar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas",
+                "18",
+                "valorar"
+              ]
+            }
+          }
+        },
+        {
+          "name": "06 - Valorar cita 18 otra vez (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 409', function () { pm.response.to.have.status(409); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clienteId\": 1,\n  \"valoracion\": 4\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/citas/18/valorar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas",
+                "18",
+                "valorar"
+              ]
+            }
+          }
+        },
+        {
+          "name": "07 - Valorar cita 22 ya valorada (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 409', function () { pm.response.to.have.status(409); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clienteId\": 1,\n  \"valoracion\": 5\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/citas/22/valorar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas",
+                "22",
+                "valorar"
+              ]
+            }
+          }
+        },
+        {
+          "name": "08 - Valorar cita 18 con 7 (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clienteId\": 1,\n  \"valoracion\": 7\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/citas/18/valorar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas",
+                "18",
+                "valorar"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
