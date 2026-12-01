@@ -1,8 +1,8 @@
 {
   "info": {
     "_postman_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
-    "name": "Citas Cliente API - Módulo de Reservas",
-    "description": "Colección de endpoints para registrar y consultar citas médicas/terapéuticas (rama-3-reservas).",
+    "name": "citas-cliente-api",
+    "description": "Colección de pruebas del Integrante 3 (rama-3-reservas) para reservar y consultar citas.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -10,105 +10,510 @@
       "key": "baseUrl",
       "value": "http://localhost:8080",
       "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "horaLibre",
+      "value": "2026-12-16T08:00:00",
+      "type": "string"
+    },
+    {
+      "key": "horaDomingo",
+      "value": "2026-12-20T08:00:00",
+      "type": "string"
+    },
+    {
+      "key": "citaCreadaId",
+      "value": "27",
+      "type": "string"
     }
   ],
   "item": [
     {
-      "name": "1. Registrar nueva cita",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json",
-            "type": "text"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"cliente_id\": 1,\n  \"terapista_id\": 1,\n  \"servicio_id\": 1,\n  \"hora_programada\": \"2026-12-07T09:00:00\"\n}",
-          "options": {
-            "raw": {
-              "language": "json"
+      "name": "rama-3-reservas",
+      "item": [
+        {
+          "name": "00 - Login Ana para obtener JWT (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "if (json.token) { pm.collectionVariables.set('token', json.token); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"ana.quispe@correo.com\",\n  \"password\": \"Clave123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
             }
           }
         },
-        "url": {
-          "raw": "{{baseUrl}}/api/citas",
-          "host": [
-            "{{baseUrl}}"
+        {
+          "name": "01 - Reservar una hora libre (201)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "const d = new Date();",
+                  "d.setDate(d.getDate() + 21);",
+                  "while (d.getDay() === 0) { d.setDate(d.getDate() + 1); }",
+                  "const yyyy = d.getFullYear();",
+                  "const mm = String(d.getMonth() + 1).padStart(2, '0');",
+                  "const dd = String(d.getDate()).padStart(2, '0');",
+                  "pm.collectionVariables.set('horaLibre', `${yyyy}-${mm}-${dd}T08:00:00`);"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Cita creada en estado RESERVADA', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.id).to.be.a('number');",
+                  "    pm.expect(json.estado).to.eql('RESERVADA');",
+                  "    pm.collectionVariables.set('citaCreadaId', String(json.id));",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
           ],
-          "path": [
-            "api",
-            "citas"
-          ]
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clienteId\": 1,\n  \"terapistaId\": 1,\n  \"servicioId\": 1,\n  \"horaProgramada\": \"{{horaLibre}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/citas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas"
+              ]
+            }
+          }
         },
-        "description": "Crea una nueva cita en estado RESERVADA validando cliente, terapista activo, servicio activo, relación terapista-servicio, horario laboral y ausencia de cruces."
-      },
-      "response": []
-    },
-    {
-      "name": "2. Obtener detalle de cita por ID",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/api/citas/1",
-          "host": [
-            "{{baseUrl}}"
+        {
+          "name": "02 - Reservar la misma hora otra vez (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 409', function () { pm.response.to.have.status(409); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
           ],
-          "path": [
-            "api",
-            "citas",
-            "1"
-          ]
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clienteId\": 1,\n  \"terapistaId\": 1,\n  \"servicioId\": 1,\n  \"horaProgramada\": \"{{horaLibre}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/citas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas"
+              ]
+            }
+          }
         },
-        "description": "Obtiene el detalle completo de una cita específica por su ID."
-      },
-      "response": []
-    },
-    {
-      "name": "3. Listar historial de citas del cliente",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/api/clientes/1/citas",
-          "host": [
-            "{{baseUrl}}"
+        {
+          "name": "03 - Reservar en fecha pasada (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
           ],
-          "path": [
-            "api",
-            "clientes",
-            "1",
-            "citas"
-          ]
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clienteId\": 1,\n  \"terapistaId\": 1,\n  \"servicioId\": 1,\n  \"horaProgramada\": \"2020-01-15T08:00:00\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/citas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas"
+              ]
+            }
+          }
         },
-        "description": "Lista todo el historial de citas (pasadas, atendidas, canceladas y reservadas) de un cliente."
-      },
-      "response": []
-    },
-    {
-      "name": "4. Listar próximas citas del cliente",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/api/clientes/1/citas/proximas",
-          "host": [
-            "{{baseUrl}}"
+        {
+          "name": "04 - Reservar terapista 2 con servicio 1 no atendido (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
           ],
-          "path": [
-            "api",
-            "clientes",
-            "1",
-            "citas",
-            "proximas"
-          ]
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clienteId\": 1,\n  \"terapistaId\": 2,\n  \"servicioId\": 1,\n  \"horaProgramada\": \"{{horaLibre}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/citas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas"
+              ]
+            }
+          }
         },
-        "description": "Lista únicamente las citas futuras activas (no canceladas) de un cliente."
-      },
-      "response": []
+        {
+          "name": "05 - Reservar en domingo fuera de horario (400)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "const d = new Date();",
+                  "const diasHastaDomingo = (7 - d.getDay()) % 7 || 7;",
+                  "d.setDate(d.getDate() + diasHastaDomingo);",
+                  "const yyyy = d.getFullYear();",
+                  "const mm = String(d.getMonth() + 1).padStart(2, '0');",
+                  "const dd = String(d.getDate()).padStart(2, '0');",
+                  "pm.collectionVariables.set('horaDomingo', `${yyyy}-${mm}-${dd}T08:00:00`);"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clienteId\": 1,\n  \"terapistaId\": 1,\n  \"servicioId\": 1,\n  \"horaProgramada\": \"{{horaDomingo}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/citas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas"
+              ]
+            }
+          }
+        },
+        {
+          "name": "06 - Obtener cita creada por ID (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Coincide el ID de la cita', function () {",
+                  "    pm.expect(String(pm.response.json().id)).to.eql(pm.collectionVariables.get('citaCreadaId'));",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/citas/{{citaCreadaId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas",
+                "{{citaCreadaId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "07 - Obtener cita inexistente 999 (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 404', function () { pm.response.to.have.status(404); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/citas/999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas",
+                "999"
+              ]
+            }
+          }
+        },
+        {
+          "name": "08 - Listar citas del cliente 1 (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Devuelve una lista con citas', function () {",
+                  "    pm.expect(pm.response.json().length).to.be.above(0);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes/1/citas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "clientes",
+                "1",
+                "citas"
+              ]
+            }
+          }
+        },
+        {
+          "name": "09 - Listar citas del cliente 1 con estado ATENDIDA (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Todas son ATENDIDA', function () {",
+                  "    const list = pm.response.json();",
+                  "    pm.expect(list.length).to.be.above(0);",
+                  "    list.forEach(c => pm.expect(c.estado).to.eql('ATENDIDA'));",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes/1/citas?estado=ATENDIDA",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "clientes",
+                "1",
+                "citas"
+              ],
+              "query": [
+                {
+                  "key": "estado",
+                  "value": "ATENDIDA"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "10 - Listar próximas citas del cliente 1 (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Todas son RESERVADA', function () {",
+                  "    const list = pm.response.json();",
+                  "    pm.expect(list.length).to.be.above(0);",
+                  "    list.forEach(c => pm.expect(c.estado).to.eql('RESERVADA'));",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes/1/citas/proximas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "clientes",
+                "1",
+                "citas",
+                "proximas"
+              ]
+            }
+          }
+        }
+      ]
     }
   ]
 }

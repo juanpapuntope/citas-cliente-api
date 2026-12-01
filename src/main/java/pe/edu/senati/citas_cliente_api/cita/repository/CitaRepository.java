@@ -37,4 +37,11 @@ public interface CitaRepository extends JpaRepository<Cita, Long> {
             @Param("terapistaId") Long terapistaId,
             @Param("inicioDia") LocalDateTime inicioDia,
             @Param("finDia") LocalDateTime finDia);
+
+    /** Historial de citas de un cliente filtrado por estado, las más recientes primero. */
+    List<Cita> findByClienteIdAndEstadoOrderByHoraProgramadaDesc(Long clienteId, String estado);
+
+    /** Próximas citas en estado RESERVADA de un cliente a partir de ahora, ordenadas cronológicamente. */
+    List<Cita> findByClienteIdAndEstadoAndHoraProgramadaGreaterThanEqualOrderByHoraProgramadaAsc(
+            Long clienteId, String estado, LocalDateTime ahora);
 }
