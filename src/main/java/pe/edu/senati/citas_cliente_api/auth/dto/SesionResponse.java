@@ -1,10 +1,13 @@
 package pe.edu.senati.citas_cliente_api.auth.dto;
 
-/** Datos de sesión devueltos al iniciar sesión o registrarse. */
+/** Respuesta del login: los datos de la sesión y el TOKEN que se envía en cada petición. */
 public record SesionResponse(
         Long usuarioId,
         String email,
         String rol,
         Long clienteId,
-        String nombre) {
+        String nombre,
+        String token,
+        long expiraEnMinutos) {
 }
+

@@ -1,6 +1,7 @@
 package pe.edu.senati.citas_cliente_api.auth.service;
 
 import java.time.LocalDateTime;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -16,6 +17,7 @@ import pe.edu.senati.citas_cliente_api.auth.repository.RolRepository;
 import pe.edu.senati.citas_cliente_api.auth.repository.UsuarioRepository;
 import pe.edu.senati.citas_cliente_api.cliente.entity.Cliente;
 import pe.edu.senati.citas_cliente_api.cliente.repository.ClienteRepository;
+import pe.edu.senati.citas_cliente_api.seguridad.JwtService;
 
 /** Reglas de negocio para autenticación y registro de clientes. */
 @Service
@@ -27,16 +29,19 @@ public class AuthService {
     private final RolRepository rolRepository;
     private final ClienteRepository clienteRepository;
     private final PasswordEncoder encoder;
+    private final JwtService jwt;
 
     public AuthService(
             UsuarioRepository usuarioRepository,
             RolRepository rolRepository,
             ClienteRepository clienteRepository,
-            PasswordEncoder encoder) {
+            PasswordEncoder encoder,
+            JwtService jwt) {
         this.usuarioRepository = usuarioRepository;
         this.rolRepository = rolRepository;
         this.clienteRepository = clienteRepository;
         this.encoder = encoder;
+        this.jwt = jwt;
     }
 
     /** Valida credenciales con BCrypt, estado activo, rol CLIENTE y perfil en clientes. */
@@ -121,6 +126,19 @@ public class AuthService {
 
     private SesionResponse construirSesion(Usuario usuario, String rolNombre, Cliente cliente) {
         String nombreCompleto = cliente.getNombres() + " " + cliente.getApellidos();
-        return new SesionResponse(usuario.getId(), usuario.getEmail(), rolNombre, cliente.getId(), nombreCompleto);
+        String token = jwt.generar(
+                usuario.getEmail(),
+                Map.of(
+                        "usuarioId", usuario.getId(),
+                        "rol", rolNombre,
+                        "clienteId", cliente.getId()));
+        return new SesionResponse(
+                usuario.getId(),
+                usuario.getEmail(),
+                rolNombre,
+                cliente.getId(),
+                nombreCompleto,
+                token,
+                jwt.getMinutos());
     }
 }

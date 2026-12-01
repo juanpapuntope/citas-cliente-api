@@ -4,13 +4,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.nio.charset.StandardCharsets;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.temporal.TemporalAdjusters;
-import java.util.Base64;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -20,6 +19,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
+import pe.edu.senati.citas_cliente_api.seguridad.JwtService;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -29,6 +29,9 @@ class Rama4IntegrationTests {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private JwtService jwtService;
 
     @Test
     void cancelarCita27ConClienteAjenoDevuelve403EInexistente404() throws Exception {
@@ -259,9 +262,10 @@ class Rama4IntegrationTests {
     }
 
     private MockHttpServletRequestBuilder patchConAuth(String url) {
-        String credenciales = "ana.quispe@correo.com:Clave123";
-        String token = "Basic " + Base64.getEncoder().encodeToString(credenciales.getBytes(StandardCharsets.UTF_8));
-        return patch(url).header("Authorization", token);
+        String token = jwtService.generar(
+                "ana.quispe@correo.com",
+                Map.of("usuarioId", 13L, "rol", "CLIENTE", "clienteId", 1L));
+        return patch(url).header("Authorization", "Bearer " + token);
     }
 
     private LocalDate fechaSinDomingo(LocalDate fecha) {

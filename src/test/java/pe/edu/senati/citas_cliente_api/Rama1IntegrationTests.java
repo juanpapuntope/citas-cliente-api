@@ -8,8 +8,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -19,6 +22,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
+import pe.edu.senati.citas_cliente_api.seguridad.JwtService;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -28,6 +32,12 @@ class Rama1IntegrationTests {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private JwtService jwtService;
 
     @Test
     void loginAnaDevuelve200YSesionSinPassword() throws Exception {
@@ -45,6 +55,8 @@ class Rama1IntegrationTests {
                 .andExpect(jsonPath("$.rol").value("CLIENTE"))
                 .andExpect(jsonPath("$.clienteId").value(1))
                 .andExpect(jsonPath("$.nombre").value("Ana María Quispe Huamán"))
+                .andExpect(jsonPath("$.token", notNullValue()))
+                .andExpect(jsonPath("$.expiraEnMinutos").value(60))
                 .andExpect(jsonPath("$.password").doesNotExist());
     }
 
@@ -250,7 +262,7 @@ class Rama1IntegrationTests {
 
     @Test
     void verPerfilCliente1YInexistente() throws Exception {
-        String authAna = basicAuth("ana.quispe@correo.com", "Clave123");
+        String authAna = bearerTokenAna();
 
         mockMvc.perform(get("/api/clientes/1")
                         .header("Authorization", authAna))
@@ -267,7 +279,7 @@ class Rama1IntegrationTests {
     @Test
     void editarTelefonoCliente1Devuelve200() throws Exception {
         mockMvc.perform(put("/api/clientes/1")
-                        .header("Authorization", basicAuth("ana.quispe@correo.com", "Clave123"))
+                        .header("Authorization", bearerTokenAna())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -292,24 +304,52 @@ class Rama1IntegrationTests {
     }
 
     @Test
-    void seguridadPaso2BasicAuthYRoles() throws Exception {
-        // Sin autenticación -> 401
-        mockMvc.perform(get("/api/clientes/1"))
-                .andExpect(status().isUnauthorized());
+    void seguridadPaso3JwtEnLoginYRutas() throws Exception {
+        String tokenAna = obtenerTokenAna();
 
-        // Basic Auth con Ana -> 200
+        // Con token válido -> 200
         mockMvc.perform(get("/api/clientes/1")
-                        .header("Authorization", basicAuth("ana.quispe@correo.com", "Clave123")))
+                        .header("Authorization", "Bearer " + tokenAna))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1));
 
-        // Basic Auth con contraseña equivocada -> 401
+        // Sin token (No Auth) -> 401 con mensaje JSON
+        mockMvc.perform(get("/api/clientes/1"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.message").value("Falta el token o no es válido. Inicia sesión otra vez"));
+
+        // Con token alterado -> 401
+        String tokenAlterado = tokenAna.substring(0, tokenAna.length() - 1)
+                + (tokenAna.endsWith("A") ? "B" : "A");
         mockMvc.perform(get("/api/clientes/1")
-                        .header("Authorization", basicAuth("ana.quispe@correo.com", "Incorrecta")))
+                        .header("Authorization", "Bearer " + tokenAlterado))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
+
+        // Con Basic Auth (ya no se usa) -> 401
+        mockMvc.perform(get("/api/clientes/1")
+                        .header("Authorization", basicAuth("ana.quispe@correo.com", "Clave123")))
                 .andExpect(status().isUnauthorized());
 
-        // Login sigue siendo público -> 200
-        mockMvc.perform(post("/api/auth/login")
+        // Con token de otro rol (GERENTE) -> 403 con mensaje JSON
+        String tokenGerente = jwtService.generar(
+                "gerente@terapias.pe",
+                Map.of("usuarioId", 1L, "rol", "GERENTE"));
+        mockMvc.perform(get("/api/clientes/1")
+                        .header("Authorization", "Bearer " + tokenGerente))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.message").value("Tu rol no puede usar este recurso"));
+
+        // Error de negocio con token válido (id inexistente) -> 404 (no 401)
+        mockMvc.perform(get("/api/clientes/999")
+                        .header("Authorization", "Bearer " + tokenAna))
+                .andExpect(status().isNotFound());
+    }
+
+    private String obtenerTokenAna() throws Exception {
+        MvcResult loginResult = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -317,12 +357,14 @@ class Rama1IntegrationTests {
                                   "password": "Clave123"
                                 }
                                 """))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode json = objectMapper.readTree(loginResult.getResponse().getContentAsString());
+        return json.get("token").asText();
+    }
 
-        // Basic Auth con otro rol (GERENTE) -> 403
-        mockMvc.perform(get("/api/clientes/1")
-                        .header("Authorization", basicAuth("gerente@terapias.pe", "Clave123")))
-                .andExpect(status().isForbidden());
+    private String bearerTokenAna() throws Exception {
+        return "Bearer " + obtenerTokenAna();
     }
 
     private String basicAuth(String email, String password) {
