@@ -35,7 +35,7 @@ class Rama4IntegrationTests {
 
     @Test
     void cancelarCita27ConClienteAjenoDevuelve403EInexistente404() throws Exception {
-        mockMvc.perform(patchConAuth("/api/citas/27/cancelar")
+        mockMvc.perform(patchConAuthLuis("/api/citas/27/cancelar")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -101,7 +101,7 @@ class Rama4IntegrationTests {
         LocalDate fechaCita32 = fechaSinDomingo(LocalDate.now().plusDays(5));
 
         // Otro cliente -> 403
-        mockMvc.perform(patchConAuth("/api/citas/27/reprogramar")
+        mockMvc.perform(patchConAuthLuis("/api/citas/27/reprogramar")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -204,7 +204,7 @@ class Rama4IntegrationTests {
                 .andExpect(status().isBadRequest());
 
         // Otro cliente -> 403
-        mockMvc.perform(patchConAuth("/api/citas/18/valorar")
+        mockMvc.perform(patchConAuthLuis("/api/citas/18/valorar")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -265,6 +265,13 @@ class Rama4IntegrationTests {
         String token = jwtService.generar(
                 "ana.quispe@correo.com",
                 Map.of("usuarioId", 13L, "rol", "CLIENTE", "clienteId", 1L));
+        return patch(url).header("Authorization", "Bearer " + token);
+    }
+
+    private MockHttpServletRequestBuilder patchConAuthLuis(String url) {
+        String token = jwtService.generar(
+                "luis.mendoza@correo.com",
+                Map.of("usuarioId", 14L, "rol", "CLIENTE", "clienteId", 2L));
         return patch(url).header("Authorization", "Bearer " + token);
     }
 

@@ -273,6 +273,13 @@ class Rama1IntegrationTests {
 
         mockMvc.perform(get("/api/clientes/999")
                         .header("Authorization", authAna))
+                .andExpect(status().isForbidden());
+
+        String tokenInexistente = "Bearer " + jwtService.generar(
+                "fantasma@correo.com",
+                Map.of("usuarioId", 999L, "rol", "CLIENTE", "clienteId", 999L));
+        mockMvc.perform(get("/api/clientes/999")
+                        .header("Authorization", tokenInexistente))
                 .andExpect(status().isNotFound());
     }
 
@@ -342,8 +349,13 @@ class Rama1IntegrationTests {
                 .andExpect(jsonPath("$.status").value(403))
                 .andExpect(jsonPath("$.message").value("Tu rol no puede usar este recurso"));
 
-        // Error de negocio con token válido (id inexistente) -> 404 (no 401)
-        mockMvc.perform(get("/api/clientes/999")
+        // Token de Ana (cliente 1) en GET /api/clientes/2 -> 403 (OWASP API1)
+        mockMvc.perform(get("/api/clientes/2")
+                        .header("Authorization", "Bearer " + tokenAna))
+                .andExpect(status().isForbidden());
+
+        // Error de negocio con token válido (cita id inexistente) -> 404 (no 401)
+        mockMvc.perform(get("/api/citas/999")
                         .header("Authorization", "Bearer " + tokenAna))
                 .andExpect(status().isNotFound());
     }

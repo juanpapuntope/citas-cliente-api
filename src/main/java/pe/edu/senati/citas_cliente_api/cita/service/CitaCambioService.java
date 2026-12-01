@@ -22,6 +22,7 @@ import pe.edu.senati.citas_cliente_api.cita.dto.ValorarCitaRequest;
 import pe.edu.senati.citas_cliente_api.cita.entity.Cita;
 import pe.edu.senati.citas_cliente_api.cita.repository.CitaRepository;
 import pe.edu.senati.citas_cliente_api.cliente.repository.ClienteRepository;
+import pe.edu.senati.citas_cliente_api.seguridad.SesionActual;
 
 /** Reglas de negocio para cancelar, reprogramar y valorar citas del cliente. */
 @Service
@@ -50,10 +51,10 @@ public class CitaCambioService {
         this.horarioRepository = horarioRepository;
     }
 
-    /** Cancela una cita en estado RESERVADA perteneciente al cliente indicado. */
+    /** Cancela una cita en estado RESERVADA perteneciente al cliente autenticado. */
     @Transactional
     public CitaCambioResponse cancelar(Long id, CancelarCitaRequest request) {
-        Cita cita = buscarCitaDelCliente(id, request.clienteId());
+        Cita cita = buscarCitaDelCliente(id);
         if (!ESTADO_RESERVADA.equals(cita.getEstado())) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "Solo se pueden cancelar citas en estado RESERVADA");
@@ -65,13 +66,13 @@ public class CitaCambioService {
     /** Reprograma una cita en estado RESERVADA validando las reglas de reserva sin contar la propia cita. */
     @Transactional
     public CitaCambioResponse reprogramar(Long id, ReprogramarCitaRequest request) {
-        Cita cita = buscarCitaDelCliente(id, request.clienteId());
+        Cita cita = buscarCitaDelCliente(id);
         if (!ESTADO_RESERVADA.equals(cita.getEstado())) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "Solo se pueden reprogramar citas en estado RESERVADA");
         }
 
-        validarNuevaHora(cita, request.clienteId(), request.horaProgramada());
+        validarNuevaHora(cita, SesionActual.id("clienteId"), request.horaProgramada());
         cita.setHoraProgramada(request.horaProgramada());
         return aResponse(citaRepository.save(cita));
     }
@@ -79,7 +80,7 @@ public class CitaCambioService {
     /** Registra la valoración (1 a 5) de una cita ATENDIDA que aún no ha sido valorada. */
     @Transactional
     public CitaCambioResponse valorar(Long id, ValorarCitaRequest request) {
-        Cita cita = buscarCitaDelCliente(id, request.clienteId());
+        Cita cita = buscarCitaDelCliente(id);
         if (!ESTADO_ATENDIDA.equals(cita.getEstado())) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "Solo se pueden valorar citas en estado ATENDIDA");
@@ -92,12 +93,11 @@ public class CitaCambioService {
         return aResponse(citaRepository.save(cita));
     }
 
-    private Cita buscarCitaDelCliente(Long citaId, Long clienteId) {
+    private Cita buscarCitaDelCliente(Long citaId) {
         Cita cita = citaRepository.findById(citaId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Cita no encontrada"));
-        if (!cita.getClienteId().equals(clienteId)) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN, "No puedes modificar una cita de otro cliente");
+        if (!cita.getClienteId().equals(SesionActual.id("clienteId"))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Esta cita no es tuya");
         }
         return cita;
     }

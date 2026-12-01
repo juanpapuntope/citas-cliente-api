@@ -8,6 +8,7 @@ import pe.edu.senati.citas_cliente_api.cliente.dto.ClienteActualizarRequest;
 import pe.edu.senati.citas_cliente_api.cliente.dto.ClienteResponse;
 import pe.edu.senati.citas_cliente_api.cliente.entity.Cliente;
 import pe.edu.senati.citas_cliente_api.cliente.repository.ClienteRepository;
+import pe.edu.senati.citas_cliente_api.seguridad.SesionActual;
 
 /** Reglas de negocio para consultar y actualizar el perfil del cliente. */
 @Service
@@ -21,6 +22,7 @@ public class ClienteService {
 
     /** Devuelve el perfil del cliente por su ID. */
     public ClienteResponse obtenerPorId(Long id) {
+        SesionActual.exigirPropio("clienteId", id);
         Cliente cliente = buscarCliente(id);
         return aResponse(cliente);
     }
@@ -28,6 +30,7 @@ public class ClienteService {
     /** Actualiza nombres, apellidos, teléfono y correo sin modificar DNI ni fecha de nacimiento. */
     @Transactional
     public ClienteResponse actualizar(Long id, ClienteActualizarRequest request) {
+        SesionActual.exigirPropio("clienteId", id);
         Cliente cliente = buscarCliente(id);
         cliente.setNombres(request.nombres().trim());
         cliente.setApellidos(request.apellidos().trim());

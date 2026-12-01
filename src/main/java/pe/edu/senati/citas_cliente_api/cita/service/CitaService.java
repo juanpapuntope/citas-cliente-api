@@ -17,6 +17,7 @@ import pe.edu.senati.citas_cliente_api.cita.entity.Cita;
 import pe.edu.senati.citas_cliente_api.cita.repository.CitaRepository;
 import pe.edu.senati.citas_cliente_api.cliente.entity.Cliente;
 import pe.edu.senati.citas_cliente_api.cliente.repository.ClienteRepository;
+import pe.edu.senati.citas_cliente_api.seguridad.SesionActual;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 
@@ -43,7 +44,8 @@ public class CitaService {
     /** 1. POST /api/citas - Registra una nueva cita validando catálogo, horario y disponibilidad. */
     @Transactional
     public CitaResponse crear(CitaCrearRequest request) {
-        Cliente cliente = buscarCliente(request.clienteId());
+        Long clienteId = SesionActual.id("clienteId");
+        Cliente cliente = buscarCliente(clienteId);
         Terapista terapista = buscarTerapista(request.terapistaId());
         Servicio servicio = buscarServicio(request.servicioId());
 
@@ -124,11 +126,15 @@ public class CitaService {
     public CitaResponse obtenerPorId(Long id) {
         Cita cita = citaRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Cita no encontrada"));
+        if (!cita.getClienteId().equals(SesionActual.id("clienteId"))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Esta cita no es tuya");
+        }
         return aResponse(cita);
     }
 
     /** 3. GET /api/clientes/{id}/citas - Lista todo el historial de citas de un cliente. */
     public List<CitaResponse> listarPorCliente(Long clienteId) {
+        SesionActual.exigirPropio("clienteId", clienteId);
         buscarCliente(clienteId);
         return citaRepository.findByClienteIdOrderByHoraProgramadaDesc(clienteId)
                 .stream()
@@ -138,6 +144,7 @@ public class CitaService {
 
     /** 4. GET /api/clientes/{id}/citas/proximas - Lista las citas futuras activas de un cliente. */
     public List<CitaResponse> listarProximasPorCliente(Long clienteId) {
+        SesionActual.exigirPropio("clienteId", clienteId);
         buscarCliente(clienteId);
         return citaRepository
                 .findByClienteIdAndHoraProgramadaAfterAndEstadoNotOrderByHoraProgramadaAsc(
