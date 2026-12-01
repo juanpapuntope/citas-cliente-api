@@ -8,6 +8,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -248,19 +250,24 @@ class Rama1IntegrationTests {
 
     @Test
     void verPerfilCliente1YInexistente() throws Exception {
-        mockMvc.perform(get("/api/clientes/1"))
+        String authAna = basicAuth("ana.quispe@correo.com", "Clave123");
+
+        mockMvc.perform(get("/api/clientes/1")
+                        .header("Authorization", authAna))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.nombres").value("Ana María"))
                 .andExpect(jsonPath("$.dni").value("70123451"));
 
-        mockMvc.perform(get("/api/clientes/999"))
+        mockMvc.perform(get("/api/clientes/999")
+                        .header("Authorization", authAna))
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void editarTelefonoCliente1Devuelve200() throws Exception {
         mockMvc.perform(put("/api/clientes/1")
+                        .header("Authorization", basicAuth("ana.quispe@correo.com", "Clave123"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -282,5 +289,44 @@ class Rama1IntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.terapistas.1").value("María Gutiérrez León"))
                 .andExpect(jsonPath("$.servicios.1").value("Fisioterapia"));
+    }
+
+    @Test
+    void seguridadPaso2BasicAuthYRoles() throws Exception {
+        // Sin autenticación -> 401
+        mockMvc.perform(get("/api/clientes/1"))
+                .andExpect(status().isUnauthorized());
+
+        // Basic Auth con Ana -> 200
+        mockMvc.perform(get("/api/clientes/1")
+                        .header("Authorization", basicAuth("ana.quispe@correo.com", "Clave123")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1));
+
+        // Basic Auth con contraseña equivocada -> 401
+        mockMvc.perform(get("/api/clientes/1")
+                        .header("Authorization", basicAuth("ana.quispe@correo.com", "Incorrecta")))
+                .andExpect(status().isUnauthorized());
+
+        // Login sigue siendo público -> 200
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "ana.quispe@correo.com",
+                                  "password": "Clave123"
+                                }
+                                """))
+                .andExpect(status().isOk());
+
+        // Basic Auth con otro rol (GERENTE) -> 403
+        mockMvc.perform(get("/api/clientes/1")
+                        .header("Authorization", basicAuth("gerente@terapias.pe", "Clave123")))
+                .andExpect(status().isForbidden());
+    }
+
+    private String basicAuth(String email, String password) {
+        String credenciales = email + ":" + password;
+        return "Basic " + Base64.getEncoder().encodeToString(credenciales.getBytes(StandardCharsets.UTF_8));
     }
 }

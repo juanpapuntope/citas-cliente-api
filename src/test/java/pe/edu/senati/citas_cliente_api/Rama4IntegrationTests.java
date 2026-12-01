@@ -4,11 +4,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.temporal.TemporalAdjusters;
+import java.util.Base64;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -16,6 +18,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
@@ -29,7 +32,7 @@ class Rama4IntegrationTests {
 
     @Test
     void cancelarCita27ConClienteAjenoDevuelve403EInexistente404() throws Exception {
-        mockMvc.perform(patch("/api/citas/27/cancelar")
+        mockMvc.perform(patchConAuth("/api/citas/27/cancelar")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -38,7 +41,7 @@ class Rama4IntegrationTests {
                                 """))
                 .andExpect(status().isForbidden());
 
-        mockMvc.perform(patch("/api/citas/999/cancelar")
+        mockMvc.perform(patchConAuth("/api/citas/999/cancelar")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -54,7 +57,7 @@ class Rama4IntegrationTests {
         LocalDate fechaCita27 = fechaSinDomingo(LocalDate.now().plusDays(2));
         LocalDateTime horaSolapadaConsigoMisma = LocalDateTime.of(fechaCita27, LocalTime.of(10, 45));
 
-        mockMvc.perform(patch("/api/citas/27/reprogramar")
+        mockMvc.perform(patchConAuth("/api/citas/27/reprogramar")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -71,7 +74,7 @@ class Rama4IntegrationTests {
                 .plusWeeks(3)
                 .with(TemporalAdjusters.nextOrSame(DayOfWeek.WEDNESDAY));
 
-        mockMvc.perform(patch("/api/citas/27/reprogramar")
+        mockMvc.perform(patchConAuth("/api/citas/27/reprogramar")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -95,7 +98,7 @@ class Rama4IntegrationTests {
         LocalDate fechaCita32 = fechaSinDomingo(LocalDate.now().plusDays(5));
 
         // Otro cliente -> 403
-        mockMvc.perform(patch("/api/citas/27/reprogramar")
+        mockMvc.perform(patchConAuth("/api/citas/27/reprogramar")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -106,7 +109,7 @@ class Rama4IntegrationTests {
                 .andExpect(status().isForbidden());
 
         // Fecha pasada -> 400
-        mockMvc.perform(patch("/api/citas/27/reprogramar")
+        mockMvc.perform(patchConAuth("/api/citas/27/reprogramar")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -117,7 +120,7 @@ class Rama4IntegrationTests {
                 .andExpect(status().isBadRequest());
 
         // Domingo (sin horario) -> 400
-        mockMvc.perform(patch("/api/citas/27/reprogramar")
+        mockMvc.perform(patchConAuth("/api/citas/27/reprogramar")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -128,7 +131,7 @@ class Rama4IntegrationTests {
                 .andExpect(status().isBadRequest());
 
         // Fuera de horario (13:30 + 45 min = 14:15 > 14:00) -> 400
-        mockMvc.perform(patch("/api/citas/27/reprogramar")
+        mockMvc.perform(patchConAuth("/api/citas/27/reprogramar")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -139,7 +142,7 @@ class Rama4IntegrationTests {
                 .andExpect(status().isBadRequest());
 
         // Cruce con cita 32 (08:30 a 09:15) de la misma terapista 3 -> 409
-        mockMvc.perform(patch("/api/citas/27/reprogramar")
+        mockMvc.perform(patchConAuth("/api/citas/27/reprogramar")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -150,7 +153,7 @@ class Rama4IntegrationTests {
                 .andExpect(status().isConflict());
 
         // Cita ATENDIDA (18) no se puede reprogramar -> 409
-        mockMvc.perform(patch("/api/citas/18/reprogramar")
+        mockMvc.perform(patchConAuth("/api/citas/18/reprogramar")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -163,7 +166,7 @@ class Rama4IntegrationTests {
 
     @Test
     void cancelarCita27YVolverACancelarDevuelve200YLuego409() throws Exception {
-        mockMvc.perform(patch("/api/citas/27/cancelar")
+        mockMvc.perform(patchConAuth("/api/citas/27/cancelar")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -174,7 +177,7 @@ class Rama4IntegrationTests {
                 .andExpect(jsonPath("$.id").value(27))
                 .andExpect(jsonPath("$.estado").value("CANCELADA"));
 
-        mockMvc.perform(patch("/api/citas/27/cancelar")
+        mockMvc.perform(patchConAuth("/api/citas/27/cancelar")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -187,7 +190,7 @@ class Rama4IntegrationTests {
     @Test
     void valorarCita18YRepetirYValidarReglas400Y403Y409() throws Exception {
         // Valoración fuera de rango (7) -> 400
-        mockMvc.perform(patch("/api/citas/18/valorar")
+        mockMvc.perform(patchConAuth("/api/citas/18/valorar")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -198,7 +201,7 @@ class Rama4IntegrationTests {
                 .andExpect(status().isBadRequest());
 
         // Otro cliente -> 403
-        mockMvc.perform(patch("/api/citas/18/valorar")
+        mockMvc.perform(patchConAuth("/api/citas/18/valorar")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -209,7 +212,7 @@ class Rama4IntegrationTests {
                 .andExpect(status().isForbidden());
 
         // Cita 27 RESERVADA no se puede valorar -> 409
-        mockMvc.perform(patch("/api/citas/27/valorar")
+        mockMvc.perform(patchConAuth("/api/citas/27/valorar")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -220,7 +223,7 @@ class Rama4IntegrationTests {
                 .andExpect(status().isConflict());
 
         // Cita 22 ya está valorada -> 409
-        mockMvc.perform(patch("/api/citas/22/valorar")
+        mockMvc.perform(patchConAuth("/api/citas/22/valorar")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -231,7 +234,7 @@ class Rama4IntegrationTests {
                 .andExpect(status().isConflict());
 
         // Cita 18 ATENDIDA sin valoración -> 200 y luego 409 al repetir
-        mockMvc.perform(patch("/api/citas/18/valorar")
+        mockMvc.perform(patchConAuth("/api/citas/18/valorar")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -244,7 +247,7 @@ class Rama4IntegrationTests {
                 .andExpect(jsonPath("$.estado").value("ATENDIDA"))
                 .andExpect(jsonPath("$.valoracion").value(5));
 
-        mockMvc.perform(patch("/api/citas/18/valorar")
+        mockMvc.perform(patchConAuth("/api/citas/18/valorar")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -253,6 +256,12 @@ class Rama4IntegrationTests {
                                 }
                                 """))
                 .andExpect(status().isConflict());
+    }
+
+    private MockHttpServletRequestBuilder patchConAuth(String url) {
+        String credenciales = "ana.quispe@correo.com:Clave123";
+        String token = "Basic " + Base64.getEncoder().encodeToString(credenciales.getBytes(StandardCharsets.UTF_8));
+        return patch(url).header("Authorization", token);
     }
 
     private LocalDate fechaSinDomingo(LocalDate fecha) {

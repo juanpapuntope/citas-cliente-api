@@ -3,6 +3,7 @@ package pe.edu.senati.citas_cliente_api.auth.service;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -25,21 +26,24 @@ public class AuthService {
     private final UsuarioRepository usuarioRepository;
     private final RolRepository rolRepository;
     private final ClienteRepository clienteRepository;
+    private final PasswordEncoder encoder;
 
     public AuthService(
             UsuarioRepository usuarioRepository,
             RolRepository rolRepository,
-            ClienteRepository clienteRepository) {
+            ClienteRepository clienteRepository,
+            PasswordEncoder encoder) {
         this.usuarioRepository = usuarioRepository;
         this.rolRepository = rolRepository;
         this.clienteRepository = clienteRepository;
+        this.encoder = encoder;
     }
 
-    /** Valida credenciales en texto plano, estado activo, rol CLIENTE y perfil en clientes. */
+    /** Valida credenciales con BCrypt, estado activo, rol CLIENTE y perfil en clientes. */
     public SesionResponse login(LoginRequest request) {
         String email = request.email().trim().toLowerCase();
         Usuario usuario = usuarioRepository.findByEmail(email)
-                .filter(u -> u.getPassword().equals(request.password()))
+                .filter(u -> encoder.matches(request.password(), u.getPassword()))
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.UNAUTHORIZED, "Correo o contraseña incorrectos"));
 
@@ -88,7 +92,7 @@ public class AuthService {
 
         Usuario usuario = new Usuario();
         usuario.setEmail(email);
-        usuario.setPassword(request.password());
+        usuario.setPassword(encoder.encode(request.password()));
         usuario.setRolId(rolCliente.getId());
         usuario.setActivo(true);
         usuario.setCreadoEn(LocalDateTime.now());
